@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather & Air Quality Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body class="{% if condition %}weather-{{ condition | lower | replace(' ', '-') }}{% else %}weather-default{% endif %}">
+<main class="dashboard">
+
+    <header class="header">
+        <div>
+            <p class="eyebrow">WEATHER INTELLIGENCE</p>
+            <h1>Weather Dashboard</h1>
+            <p class="subtitle">Weather and air quality, all in one place.</p>
+        </div>
+    </header>
+
+    <form method="POST" class="search-form">
+        <input type="text" name="city" placeholder="Search a city..." required>
+        <button type="submit">Search</button>
+    </form>
+    <div id="loading-message" class="loading-message">
+        <span class="spinner"></span>
+        Loading weather data...
+    </div>
+    {% if error_message %}
+    <p class="error-message">{{ error_message }}</p>
+    {% endif %}
+
+    {% if city %}
+    <section class="location-heading">
+        <h2>{{ city }}, {{ country }}</h2>
+        <p>Current weather conditions</p>
+    </section>
+    {% endif %}
+    {% if latitude is not none and longitude is not none %}
+    <section class="section">
+        <h2>Location Map</h2>
+        <div id="weather-map"></div>
+    </section>
+    {% endif %}
+
+    {% if temperature is not none %}
+    <section class="weather-card">
+        <div>
+            <p class="card-label">CURRENT TEMPERATURE</p>
+            <h2 class="temperature">{{ temperature }}°C</h2>
+            <p class="condition">{{ weather_icon }} {{ condition }}</p>
+        </div>
+
+        <div class="weather-details">
+            <div>
+                <span>Feels like</span>
+                <strong>{{ feels_like }}°C</strong>
+            </div>
+            <div>
+                <span>Humidity</span>
+                <strong>{{ humidity }}%</strong>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if aqi is not none %}
+    <section class="section">
+        <h2>Air Quality</h2>
+        <div class="air-grid">
+            <div class="info-card">
+                <span>US AQI</span>
+                <strong>{{ aqi }}</strong>
+                <p>{{ aqi_status }}</p>
+            </div>
+            <div class="info-card">
+                <span>PM2.5</span>
+                <strong>{{ pm25 }}</strong>
+                <p>μg/m³</p>
+            </div>
+            <div class="info-card">
+                <span>PM10</span>
+                <strong>{{ pm10 }}</strong>
+                <p>μg/m³</p>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if forecast %}
+    <section class="section">
+        <h2>7-Day Forecast</h2>
+        <div class="forecast-grid">
+            {% for date, maximum, minimum in forecast %}
+            <div class="forecast-card">
+                <span>{{ date }}</span>
+                <strong>{{ maximum }}°</strong>
+                <p>Low {{ minimum }}°C</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+    {% if forecast %}
+    <section class="section chart-section">
+        <h2>Temperature Trends</h2>
+        <div class="chart-container">
+            <canvas id="temperatureChart"></canvas>
+        </div>
+        <section>
+            {% endif %}
+            <footer>
+                <p>Weather data powered by Open-Meteo</p>
+            </footer>
+
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% if forecast %}
+<script>
+    const forecastDates = {{ forecast | map(attribute=0) | list | tojson }};
+    const maxTemperatures = {{ forecast | map(attribute=1) | list | tojson }};
+    const minTemperatures = {{ forecast | map(attribute=2) | list | tojson }};
+    const ctx = document.getElementById("temperatureChart");
+
+    new Chart(ctx, {
+        type: "line",
+        data: {
+            labels: forecastDates,
+            datasets: [
+                {
+                    label: "Maximum temperature",
+                    data: maxTemperatures,
+                    borderColor: "#f97316",
+                    backgroundColor: "rgba(249, 115, 22, 0.12)",
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 5,
+                    pointHoverRadius: 8,
+
+                },
+                {
+                    label: "Minimum temperature",
+                    data: minTemperatures,
+                    borderColor: "#60a5fa",
+                    backgroundColor: "rgba(249, 115, 22, 0.12)",
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 5,
+                    pointHoverRadius: 8,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: "#cbd5e1"
+                    }
+                },
+                tooltip: {
+                    enabled: true,
+                    backgroundColor: "#1e293b",
+                    titleColor: "#ffffff",
+                    bodyColor: "#cbd5e1",
+                    padding: 12,
+                    displayColors: true
+                }
+            },
+
+            scales: {
+                x: {
+                    ticks: {color: "#94a3b8"},
+                    grid: {color: "rgba(148, 163, 184, 0.1)"}
+                },
+                y: {
+                    ticks: {
+                        color: "#94a3b8"
+                    },
+                    grid: {
+                        color: "rgba(148, 163, 184, 0.1)"
+                    },
+                    title: {
+                        display: true,
+                        text: "Temperature (°C)",
+                        color: "#cbd5e1"
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endif %}
+<script>
+    const searchForm = document.querySelector(".search-form");
+    const loadingMessage = document.getElementById("loading-message");
+
+    searchForm.addEventListener("submit", function () {
+        loadingMessage.style.display = "flex";
+    });
+</script>
+{% if latitude is not none and longitude is not none %}
+<script>
+    const latitude = {{ latitude | tojson }};
+    const longitude = {{ longitude | tojson }};
+    const cityName = {{ city | tojson }};
+
+    const map = L.map("weather-map").setView(
+        [latitude, longitude], 12
+    );
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const weatherMarker = L.divIcon({
+    html: `<div class="weather-marker">{{ weather_icon }}</div>`,
+    className: "custom-weather-icon",
+    iconSize: [45, 45],
+    iconAnchor: [22, 22]
+    });
+
+    L.marker([latitude, longitude], {
+        icon: weatherMarker
+    })
+        .addTo(map)
+        .bindPopup(`
+            <div class="map-popup">
+                <h3>${cityName}, {{ country }}</h3>
+                <p>{{ weather_icon }} {{ temperature }}°C</p>
+                <p>{{ condition }}</p>
+                <p>Air Quality Index: {{ aqi }}</p>
+            </div>
+        `)
+        .openPopup();
+</script>
+{% endif %}
+</body>
+</html>
