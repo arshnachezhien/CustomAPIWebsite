@@ -118,3 +118,6 @@ Map data © OpenStreetMap contributors.
 ---
 
 **Developed as part of my Python portfolio projects.**
+## Dashboard Preview
+
+![Weather & Air Quality Dashboard](screenshots/screenshot.png)
